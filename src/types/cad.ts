@@ -140,6 +140,8 @@ export interface CadObjectBase {
   rotation: number; // degrees
   style: ObjectStyle;
   materialSpec?: MaterialSpec;
+  /** Optional per-object unit rate override for cost estimation (in active currency per unit). */
+  unitRate?: number;
   metadata: Record<string, unknown>;
 }
 
@@ -461,6 +463,8 @@ export interface ProjectSettings {
   defaultWallHeightMm: number;
   snap: SnapSettings;
   lighting: LightingEnvironmentSettings;
+  bomCurrency?: string;
+  bomRates?: Record<string, number>;
 }
 
 export interface CustomModelAsset {

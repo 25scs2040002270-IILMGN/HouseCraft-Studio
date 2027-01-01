@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyProject, getDefaultStyleForType } from "@/engine/defaults";
-import { computeProjectBom, exportBomToCsv } from "@/engine/bom";
+import { computeObjectBomInfo, computeProjectBom, exportBomToCsv } from "@/engine/bom";
 import { detectMepClashes, getMepCatalogItem } from "@/engine/mep";
 import { buildBuilding3DSpec } from "@/engine/scene3d";
 import { resolveMaterialProps } from "@/engine/threeAssets";
@@ -263,5 +263,56 @@ describe("Enhancements: BOM, Roof Framing, MEP Clash Detection & PBR Bump", () =
     expect(props.roughness).toBe(0.9);
     expect(props.metalness).toBe(0.02);
     expect(typeof props.bumpScale).toBe("number");
+  });
+
+  it("applies custom material rates and per-object rate overrides accurately in BOM and panel info", () => {
+    const proj = createEmptyProject("Custom Rates House");
+    const floorId = proj.activeFloorId;
+    const brickWall1: WallObject = {
+      id: "w_brick_1",
+      type: "wall",
+      name: "Wall 1",
+      layerId: "layer_walls",
+      floorId,
+      visible: true,
+      locked: false,
+      rotation: 0,
+      style: getDefaultStyleForType("wall"),
+      metadata: {},
+      x1: 0,
+      y1: 0,
+      x2: 4000,
+      y2: 0,
+      thickness: 200,
+      height: 2500,
+      wallType: "exterior",
+      alignment: "center",
+      material: "brick",
+    };
+    const brickWall2: WallObject = {
+      ...brickWall1,
+      id: "w_brick_2",
+      name: "Feature Wall",
+      unitRate: 250,
+    };
+
+    proj.settings.bomCurrency = "₹";
+    proj.settings.bomRates = {
+      bom_wall_brick: 120,
+    };
+    proj.objects = [brickWall1, brickWall2];
+
+    const info1 = computeObjectBomInfo(brickWall1, proj.objects, proj.settings.bomRates);
+    const info2 = computeObjectBomInfo(brickWall2, proj.objects, proj.settings.bomRates);
+    expect(info1?.quantity).toBeCloseTo(10, 2);
+    expect(info1?.totalCost).toBe(1200);
+    expect(info2?.totalCost).toBe(2500);
+
+    const bom = computeProjectBom(proj);
+    expect(bom.currency).toBe("₹");
+    expect(bom.totalCost).toBe(3700);
+    expect(bom.items.some((it) => it.objectId === "w_brick_2" && it.unitCost === 250)).toBe(
+      true
+    );
   });
 });

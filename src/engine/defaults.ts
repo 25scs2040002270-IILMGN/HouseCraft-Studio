@@ -125,6 +125,8 @@ export function createDefaultSettings(unit: Unit = "ft"): ProjectSettings {
       object: true,
     },
     lighting: createDefaultLightingSettings(),
+    bomCurrency: "$",
+    bomRates: {},
   };
 }
 

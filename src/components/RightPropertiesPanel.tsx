@@ -10,6 +10,7 @@ import {
   AlignStartVertical,
   AlertTriangle,
   Building2,
+  Calculator,
   Copy,
   Eye,
   EyeOff,
@@ -23,6 +24,7 @@ import {
   Moon,
   Palette,
   Plus,
+  RotateCcw,
   RotateCw,
   SlidersHorizontal,
   Sun,
@@ -37,6 +39,7 @@ import {
   MATERIAL_PRESETS,
   presetToMaterialSpec,
 } from "@/engine/materials";
+import { computeObjectBomInfo } from "@/engine/bom";
 import {
   detectObjectCollisions,
   distance,
@@ -185,6 +188,8 @@ function PropertiesTab({
   activeFloorId: string;
 }) {
   const settings = useCadStore((s) => s.settings);
+  const updateSettings = useCadStore((s) => s.updateSettings);
+  const setActiveModal = useCadStore((s) => s.setActiveModal);
   const updateObject = useCadStore((s) => s.updateObject);
   const duplicateSelected = useCadStore((s) => s.duplicateSelected);
   const copySelected = useCadStore((s) => s.copySelected);
@@ -403,6 +408,8 @@ function PropertiesTab({
   const bb = getObjectBoundingBox(obj, objects);
   const lengthMm = getObjectPrimaryLength(obj);
   const areaSqMm = getObjectArea(obj);
+  const bomInfo = computeObjectBomInfo(obj, objects, settings.bomRates);
+  const currency = settings.bomCurrency ?? "$";
 
   return (
     <div className="p-3 space-y-3 text-xs">
@@ -1757,6 +1764,115 @@ function PropertiesTab({
           </div>
         </div>
       </Section>
+
+      {/* Editable Material / Item Unit Rate & Cost */}
+      {bomInfo && (
+        <Section title="Rate & Cost Estimate">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-mono-tabular">
+              <span className="text-cad-muted font-sans">Takeoff Qty</span>
+              <span className="text-cad-text">
+                {bomInfo.quantity} {bomInfo.unitLabel}
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-cad-muted mb-1">
+                {bomInfo.label} Rate ({currency} / {bomInfo.unitLabel})
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  aria-label="Material or Item Unit Rate"
+                  value={bomInfo.standardRate}
+                  onChange={(e) => {
+                    const val = Math.max(0, Number(e.target.value) || 0);
+                    updateSettings({
+                      bomRates: {
+                        ...(settings.bomRates ?? {}),
+                        [bomInfo.rateKey]: val,
+                      },
+                    });
+                  }}
+                  className="flex-1 bg-cad-bg border border-cad-border focus:border-sky-400 rounded px-2 py-1 text-xs font-mono-tabular text-cad-text"
+                />
+                {bomInfo.standardRate !== bomInfo.defaultRate && (
+                  <button
+                    type="button"
+                    title={`Reset ${bomInfo.label} rate to default (${currency}${bomInfo.defaultRate})`}
+                    onClick={() => {
+                      const next = { ...(settings.bomRates ?? {}) };
+                      delete next[bomInfo.rateKey];
+                      updateSettings({ bomRates: next });
+                    }}
+                    className="p-1.5 rounded bg-cad-bg border border-cad-border hover:border-cad-borderBright text-cad-muted hover:text-cad-text"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[10px] text-cad-muted">
+                  This Item Rate Override ({currency} / {bomInfo.unitLabel})
+                </label>
+                {bomInfo.hasObjectOverride && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateObject(obj.id, (prev) => ({
+                        ...prev,
+                        unitRate: undefined,
+                      }))
+                    }
+                    className="text-[10px] text-amber-300 hover:underline"
+                  >
+                    Use Default
+                  </button>
+                )}
+              </div>
+              <input
+                type="number"
+                min={0}
+                step="any"
+                aria-label="Selected Item Custom Rate Override"
+                placeholder={`Using ${currency}${bomInfo.standardRate}`}
+                value={obj.unitRate ?? ""}
+                onChange={(e) => {
+                  const raw = e.target.value.trim();
+                  updateObject(obj.id, (prev) => ({
+                    ...prev,
+                    unitRate:
+                      raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                  }));
+                }}
+                className="w-full bg-cad-bg border border-cad-border focus:border-amber-400 rounded px-2 py-1 text-xs font-mono-tabular text-cad-text placeholder:text-cad-muted/60"
+              />
+            </div>
+
+            <div className="pt-1 border-t border-cad-border/60 flex items-center justify-between text-[11px]">
+              <span className="text-cad-muted">Item Est. Cost</span>
+              <span className="font-mono-tabular font-semibold text-emerald-400">
+                {currency}
+                {bomInfo.totalCost.toLocaleString()}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveModal("bom")}
+              className="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded bg-cad-panelAlt hover:bg-[#1f2937] border border-cad-border text-[11px] text-amber-300 transition-colors"
+            >
+              <Calculator className="w-3 h-3" />
+              <span>Edit All Rates &amp; BOM</span>
+            </button>
+          </div>
+        </Section>
+      )}
 
       {/* Rotation & Mirror */}
       {obj.type !== "door" && obj.type !== "window" && (
